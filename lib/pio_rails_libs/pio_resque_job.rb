@@ -50,7 +50,9 @@ class PioResqueJob
         job_arguments: args
       )
       Honeybadger.context(PioDiagnostics.context)
-      perform_internal(*args)
+      # Read by the app's `resque_job` query log tag. `set` with a block restores the previous
+      # value and clears Rails' cached SQL comment, which ExecutionContext.clear does not.
+      ActiveSupport::ExecutionContext.set(resque_job: self.name) { perform_internal(*args) }
     end
   end
 
