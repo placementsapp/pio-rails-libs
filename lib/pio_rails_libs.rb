@@ -3,6 +3,7 @@ require "pio_rails_libs/version"
 require "pio_rails_libs/has_pio_logger"
 require "pio_rails_libs/pio_diagnostics"
 require "pio_rails_libs/pio_metrics"
+require "pio_rails_libs/pio_job_tags"
 
 require "pio_rails_libs/pio_multiple_db"
 

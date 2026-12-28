@@ -84,8 +84,9 @@ class PioResqueJob
     Rails.logger.info "STARTING Job #{self}, id: #{job_meta['pio_job_id']}, args: #{args.inspect}"
 
     start = Time.now
+    job_tags = PioJobTags.for_perform(self, args, job_meta)
     queued_ms = job_meta.key?('enqueued_at') ? (start - Time.at(job_meta['enqueued_at'].to_i)) * 1000 : nil
-    yield
+    PioJobTags.with_current(job_tags) { yield }
 
     Rails.logger.info "COMPLETED Job #{self}, id: #{job_meta['pio_job_id']}, args: #{args.inspect}"
     job_status = 'success'
@@ -94,7 +95,9 @@ class PioResqueJob
     raise e
   ensure
     elapsed_ms = (Time.now - start) * 1000
-    PioMetrics.publish('Resque', job: self.name, status: job_status, elapsed_ms: elapsed_ms, queued_ms: queued_ms, id: job_meta['pio_job_id'], args: args.inspect.truncate(50))
+    PioMetrics.publish('Resque', job: self.name, status: job_status, elapsed_ms: elapsed_ms, queued_ms: queued_ms, id: job_meta['pio_job_id'], args: args.inspect.truncate(50),
+      # keep these last: existing Sumo queries parse the fields above by position
+      org_id: job_tags&.dig('org_id'), network_id: job_tags&.dig('network_id'))
   end
 
   # hook for resque-retry before re-enqueue
@@ -126,7 +129,7 @@ class PioResqueJob
     if job_meta.blank?
       job_meta = {
         'pio_job_id' => SecureRandom.uuid
-      }
+      }.merge(PioJobTags.for_enqueue)
     end
 
     job_meta["enqueued_at"] = Time.now.to_i
